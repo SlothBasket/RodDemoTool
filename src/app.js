@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { reelProfile as baseReel, rodProfile as baseRod } from './profiles.js';
 import { referenceKey, rodTuning, reelTuning, handles, gripContours } from './reference-keys.js';
+import { rodHardware, hardwareLayout, buttContours } from './rod-hardware.js';
 import { rodFacts, lengthInches, pieceCount, weightGuide } from './gear-specs.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -48,6 +49,7 @@ function showReference(kind){
  const i=items.get(state[kind]),ref=refFor(i); if(!ref)return;
  $('refTitle').textContent=i.name;$('refImage').src=ref.photo;$('refImage').alt='Product reference photograph for '+i.name;
  $('refSource').href=ref.source||'#';$('refSource').textContent=(ref.title||'Reference source').replace(/â€“|â€”/g,'–');$('refNote').textContent='Model and finish reference. Pictured size or manufacturing generation may differ from the selected stock item.';
+ if(kind==='rod'){const hw=rodHardware(i);if(hw.source||hw.secondary){$('refNote').append(' Additional handle reference: ');for(const [url,n] of [[hw.source,'Exact model photo'],[hw.secondary,'Alternate view']])if(url){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=n;$('refNote').append(a,' · ');}}}
  $('referenceDialog').showModal();
 }
 $('refClose').onclick=()=>$('referenceDialog').close();
@@ -187,9 +189,9 @@ function geckoGrip(){const c=document.createElement('canvas');c.width=256;c.heig
 function carbonSeat(color){const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,128,128);for(let x=0;x<16;x++)for(let y=0;y<16;y++){ctx.fillStyle=(x+y)%2?'#ffffff20':'#00000030';ctx.fillRect(x*8,y*8,7,7)}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:t,metalness:.45,roughness:.31})}
 const MOUNT_X=-4.95;
 function rodDimensions(item,p=rodProfile(item)){
- const w=item.weights[0],heavy=p.butt==='none'?false:!!p.butt||w>=7,bottom=p.butt==='long'?-6.33:heavy?-5.72:-5.39;
- const begin=MOUNT_X+(bottom-MOUNT_X)*.5,start=MOUNT_X+(-3.19-MOUNT_X)*.5,tip=begin+(lengthInches(item.name)||108)/12*1.15;
- return {w,heavy,bottom,begin,start,tip};
+ const w=item.weights[0],hardware=hardwareLayout(item,MOUNT_X),{bottom,end}=hardware;
+ const begin=MOUNT_X+(bottom-MOUNT_X)*.5,start=MOUNT_X+(end-MOUNT_X)*.5,tip=begin+(lengthInches(item.name)||108)/12*1.15;
+ return {w,bottom,begin,start,tip,hardware};
 }
 function turnedX(parent,points,mat){const geo=new THREE.LatheGeometry(points.map(([x,r])=>new THREE.Vector2(r,x)),64);return mesh(geo,mat,parent,[0,0,0],[0,0,-Math.PI/2])}
 function knob(parent,x,y,z,r,h,mat,trim,knurls=18){
@@ -200,30 +202,88 @@ function knob(parent,x,y,z,r,h,mat,trim,knurls=18){
 function labelTexture(text,color='#ddd8cf'){
  const c=document.createElement('canvas');c.width=512;c.height=64;const ctx=c.getContext('2d');ctx.font='600 29px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;ctx.fillText(text.toUpperCase().slice(0,31),256,33,485);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
+// Material textures are procedural, not cropped product images.
+function hardwareTexture(kind,color){
+ const c=document.createElement('canvas');c.width=256;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,256,256);
+ let seed=64281;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ if(kind==='composite'){
+  for(let i=0;i<12000;i++){const r=rnd(),x=rnd()*256,y=rnd()*256;ctx.fillStyle=['#a58c69','#564936','#342e26','#d1bd97','#7c674d'][Math.floor(r*5)];ctx.globalAlpha=.30+rnd()*.60;ctx.beginPath();ctx.ellipse(x,y,.25+rnd()*2.5,.3+rnd()*1.8,rnd()*Math.PI,0,Math.PI*2);ctx.fill()}
+ }else if(kind==='wood'){
+  for(let i=0;i<230;i++){ctx.strokeStyle=i%3?'rgba(47,20,8,.18)':'rgba(245,188,120,.26)';ctx.lineWidth=.5+rnd()*1.5;const x=rnd()*256;ctx.beginPath();ctx.moveTo(x,0);ctx.bezierCurveTo(x+22*rnd()-11,88,x-18*rnd(),176,x+6*rnd(),256);ctx.stroke()}
+ }else{
+  for(let i=0;i<1000;i++){ctx.fillStyle=rnd()>.5?'rgba(255,255,255,.055)':'rgba(0,0,0,.065)';ctx.fillRect(rnd()*256,rnd()*256,1+rnd()*8,.6)}
+ }
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const compositeTexture=hardwareTexture('composite','#77644e');
+const brushedTexture=hardwareTexture('metal','#b6b6b6');
+function radiusAt(points,x){if(x<=points[0][0])return points[0][1];for(let i=1;i<points.length;i++){const [b,r]=points[i],[a,q]=points[i-1];if(x<=b)return q+(r-q)*(x-a)/(b-a)}return points.at(-1)[1]}
+function segmentProfile(points,lo,hi){return [[lo,radiusAt(points,lo)],...points.filter(([x])=>x>lo&&x<hi),[hi,radiusAt(points,hi)]]}
+function gripShell(parent,pts,mat){turnedX(parent,[[pts[0][0],0],...pts,[pts.at(-1)[0],0]],mat)}
+function machinedRing(parent,x,len,r,mat,style){
+ const a=x-len/2,b=x+len/2,edge=Math.min(.011,len*.16);
+ turnedX(parent,[[a,r*.85],[a+edge,r],[b-edge,r],[b,r*.84]],mat);
+ if(style==='smooth')return;
+ const geo=new THREE.CylinderGeometry(r*1.012,r*1.012,len*.72,80,style==='cross'?6:1,true);
+ const pos=geo.attributes.position,rows=style==='cross'?6:1;
+ for(let i=0;i<pos.count;i++){const j=Math.round((pos.getY(i)+len*.36)/(len*.72)*rows),a=Math.atan2(pos.getZ(i),pos.getX(i)),c=Math.round((a+Math.PI)*80/(2*Math.PI));const bump=style==='cross'?((c+j)%4===0||(c-j)%4===0):c%2===0;const rr=bump?r*1.025:r*.973;pos.setX(i,Math.cos(a)*rr);pos.setZ(i,Math.sin(a)*rr)}
+ geo.computeVertexNormals();mesh(geo,mat,parent,[x,0,0],[0,0,-Math.PI/2]);
+}
+function makeLowerHandle(h,item,hw,materials,rad){
+ const {cork,composite,rubber,gripMat,seat,ring,insert,trim,blank}=materials;
+ const {rear,front,bottom,seatRadius:r,gripStart,gripEnd,buttLen,gripRadius}=hw,L=hw.seatLen;
+ // The rounded fighting butt is a continuous turned profile, with the end
+ // material following its contour rather than a cylinder stuck on the tip.
+ if(buttLen>0){
+  const pts=buttContours[hw.buttShape].map(([x,q])=>[bottom+buttLen*x,q*gripRadius*hw.buttRadius]);
+  const stop=bottom+buttLen*hw.capFraction,capMat=hw.cap==='composite'?composite:hw.cap==='camo'?gripMat:rubber;
+  if(hw.capFraction>=1)gripShell(h,pts,capMat);else{gripShell(h,segmentProfile(pts,bottom,stop),capMat);gripShell(h,segmentProfile(pts,stop,rear),cork)}
+  turnedX(h,[[rear-.014,r*.93],[rear,r*1.02],[rear+.019,r*1.02]],seat);
+ }else{
+  gripShell(h,[[bottom,r*.78],[bottom+.008,r*1.02],[rear,r*1.02]],ring);
+ }
+ const threadStart=rear+.035,threadEnd=rear+L*.43;
+ const insertStart=hw.locks==='front'?rear+.02:rear+L*.13,insertEnd=front-.055;
+ gripShell(h,[[rear,r*.87],[rear+.024,r],[front-.036,r],[front,r*.91]],seat);
+ gripShell(h,[[insertStart,r*.98],[insertStart+.025,r*1.018],[insertEnd-.015,r*1.018],[insertEnd,r*.96]],insert);
+ if(hw.skeleton){
+  for(let k=0;k<3;k++){const a=k*Math.PI*2/3+.65,y=Math.cos(a)*r*1.015,z=Math.sin(a)*r*1.015;mesh(new RoundedBoxGeometry((insertEnd-insertStart)*.91,.028,.026,2,.007),seat,h,[(insertStart+insertEnd)/2,y,z],[a,0,0]);}
+ }
+ if(hw.locks==='rear'){
+  const n=10,points=Array.from({length:161},(_,i)=>{const t=i/160,a=t*2*Math.PI*n;return new THREE.Vector3(threadStart+t*(threadEnd-threadStart),r*1.025*Math.cos(a),r*1.025*Math.sin(a))});
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),160,.0032,5,false),seat,h);
+ }
+ const ringWidth=L*(hw.ringCount===1?.13:.11);
+ for(let i=0;i<hw.ringCount;i++){
+  const x=hw.locks==='front'?front-L*(.14+i*.135):rear+L*(.19+i*.145);
+  machinedRing(h,x,ringWidth,r*1.145,ring,hw.ringType);
+  if(hw.accent)cylX(h,x+ringWidth*.38,x+ringWidth*.49,r*1.124,r*1.124,M(hw.accent,.68,.34),48);
+ }
+ // A separate fixed hood with a machined lip meets the cork at the grip.
+ if(hw.locks==='rear')turnedX(h,[[front-.12,r*.95],[front-.088,r*1.12],[front-.027,r*1.12],[front,r*1.04]],ring);
+ const gp=hw.gripContour.map((q,i)=>[gripStart+(gripEnd-gripStart)*i/(hw.gripContour.length-1),q*gripRadius]);
+ const curve=new THREE.CatmullRomCurve3(gp.map(([x,q])=>new THREE.Vector3(x,q,0)),false,'centripetal');
+ const samples=curve.getPoints(80).map(v=>[v.x,v.y]);
+ const collarLen=hw.gripCollar==='composite'?.047:hw.gripCollar==='dark'?.026:0;
+ if(collarLen){gripShell(h,segmentProfile(samples,gripStart,gripStart+collarLen),hw.gripCollar==='composite'?composite:rubber);gripShell(h,segmentProfile(samples,gripStart+collarLen,gripEnd),gripMat)}else gripShell(h,samples,gripMat);
+ // Cork ring seams are faint and follow the measured curve.
+ if(hw.gripMaterial!=='camo'){
+  const seam=M(hw.gripMaterial==='composite'?'#79634c':'#9e8567',0,.96);
+  for(let x=gripStart+.13;x<gripEnd-.10;x+=.12)torus(h,x,0,0,radiusAt(samples,x),.00065,seam,'x');
+ }
+ turnedX(h,[[gripEnd,samples.at(-1)[1]],[gripEnd+.022,samples.at(-1)[1]*.83],[hw.end,rad]],seat);
+}
 function makeRod(item){
- const g=new THREE.Group(),h=new THREE.Group(),p=rodProfile(item),{w,heavy,bottom,begin,start,tip}=rodDimensions(item,p); h.position.x=MOUNT_X*.5; h.scale.set(.50,.29+(w-3)*.011,.29+(w-3)*.011);g.add(h);
- const blank=M(p.blank,p.glass?.16:.43,p.natural?.48:p.finish),wrap=M(p.wrap,.22,.28),metal=M('#b5c1c3',.8,.22),seat=M(p.seat,.74,.29),dark=M('#25292b',.13,.45),trim=M(p.trim,.66,.29);
- const cork=new THREE.MeshStandardMaterial({color:'#dec4a0',map:corkTexture,bumpMap:corkTexture,bumpScale:.011,roughness:.87,metalness:0});
- const composite=new THREE.MeshStandardMaterial({color:'#8d6c44',map:corkTexture,bumpMap:corkTexture,bumpScale:.014,roughness:.9,metalness:0});
- const gripMat=p.camo?geckoGrip():p.composite?composite:cork;
- const buttMat=p.butt==='rubber'?dark:p.butt==='composite'||p.butt==='long'?composite:cork;
- const seatInsert=p.insert?M(p.insert,.10,.34):p.corkSeat?cork:p.carbon?carbonSeat(p.seat):seat;
+ const g=new THREE.Group(),h=new THREE.Group(),p=rodProfile(item),{w,begin,start,tip,hardware:hw}=rodDimensions(item,p); h.position.x=MOUNT_X*.5; h.scale.set(.50,.29+(w-3)*.011,.29+(w-3)*.011);g.add(h);
+ const blank=M(p.blank,p.glass?.16:.43,p.natural?.48:p.finish),wrap=M(p.wrap,.22,.28),metal=M('#b5c1c3',.8,.22),dark=M('#25292b',.13,.45),trim=M(p.trim,.66,.29);
+ const seat=M(hw.seatColor,.72,.37),ring=M(hw.ringColor,.68,.42),rubber=M('#35342f',.02,.92);
+ seat.bumpMap=brushedTexture;seat.bumpScale=.0013;
+ const cork=new THREE.MeshStandardMaterial({color:'#b9a58c',map:corkTexture,bumpMap:corkTexture,bumpScale:.012,roughness:.94,metalness:0});
+ const composite=new THREE.MeshStandardMaterial({color:'#af9b82',map:compositeTexture,bumpMap:compositeTexture,bumpScale:.012,roughness:.94,metalness:0});
+ const gripMat=hw.gripMaterial==='camo'?geckoGrip():hw.gripMaterial==='composite'?composite:cork;
+ const insert=hw.insert==='wood'?new THREE.MeshStandardMaterial({map:hardwareTexture('wood',hw.insertColor),roughness:.37,metalness:.05}):hw.insert==='carbon'?carbonSeat(hw.insertColor):hw.insert==='cork'?cork:seat;
  const rad=.043+(w-3)*.0054;
- // Contoured fighting butt, cork or aluminum reel-seat insert, dual locking rings,
- // and tapered hood. All are kept on the shared mounting origin.
- cylX(h,bottom,bottom+.085,.105,.105,dark);
- if(heavy){turnedX(h,[[bottom+.08,.107],[bottom+.12,.142],[-5.45,.142],[-5.38,.115]],buttMat);cylX(h,-5.41,-5.35,.113,.113,seat)}
- cylX(h,-5.36,-4.61,.101,.112,seatInsert);
- const threadPts=Array.from({length:241},(_,i)=>{const t=i/240,a=t*Math.PI*2*11;return new THREE.Vector3(-5.30+t*.37,.112*Math.cos(a),.112*Math.sin(a))});mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(threadPts),240,.0042,6,false),seat,h);
- for(const x of [-5.14,-5.01]){cylX(h,x-.049,x+.049,.126,.126,seat);for(let k=0;k<24;k++){let a=k*Math.PI/12;mesh(new THREE.BoxGeometry(.078,.012,.014),seat,h,[x,Math.cos(a)*.126,Math.sin(a)*.126],[a,0,0]);}torus(h,x+.055,0,0,.123,.006,trim,'x')}
- turnedX(h,[[-4.79,.106],[-4.76,.129],[-4.66,.131],[-4.61,.123]],seat);
- cylX(h,-4.61,-4.55,.12,.137,p.spacer?composite:dark);
- const tracedContour=(w>=7||['rod-gseries','rod-fseries','rod-butter','rod-gecko','rod-renegadegrey','rod-imx2','rod-velocity'].includes(referenceKey(item)))?gripContours[referenceKey(item)]:null;const points=tracedContour?tracedContour.map((r,k)=>[-4.55+(1.27*k/(tracedContour.length-1)),r*.169]):p.half?[[-4.55,.137],[-4.45,.159],[-4.22,.168],[-3.91,.159],[-3.65,.130],[-3.40,.107],[-3.28,.093]]:[[-4.55,.137],[-4.42,.167],[-4.25,.173],[-4.06,.157],[-3.85,.147],[-3.63,.151],[-3.43,.169],[-3.31,.157],[-3.25,.105]];
- const curve=new THREE.CatmullRomCurve3(points.map(([x,r])=>new THREE.Vector3(x,r*(p.grip||1),0)),false,'centripetal');
- const samples=curve.getPoints(80).map(v=>[v.x,v.y]);turnedX(h,samples,gripMat);
- const seam=M('#ad8d65',.0,.86);
- for(let x=-4.47;x<-3.34;x+=.145){const i=samples.findIndex(v=>v[0]>x);if(i>0)torus(h,x,0,0,samples[i][1],.0011,seam,'x')}
- cylX(h,-3.29,-3.19,.104,rad,seat);
+ makeLowerHandle(h,item,hw,{cork,composite,rubber,gripMat,seat,ring,insert,trim,blank},rad);
  const radius=x=>Math.max(.003,rad*.37*Math.pow(Math.max(0,(tip-x)/(tip-start)),.69));
  const pc=pieceCount(item.name)||4;
  // continuous smooth taper, with only the actual number of ferrules.
@@ -494,7 +554,7 @@ function createPreview(){
   const d=rodDimensions(items.get(state.rod)),a=camera.aspect||1,base=2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),full=mode==='full';
   let target,dist;
   if(full){target=new THREE.Vector3((d.begin+d.tip)/2,-.10,0);dist=Math.max(5.8,(d.tip-d.begin+1.45)/(base*a));}
-  else if(f<.05){target=new THREE.Vector3(MOUNT_X+.06,-.235,0);dist=Math.max(1.52,1.65/(base*a));}
+  else if(f<.05){const span=d.start-d.begin;target=new THREE.Vector3((d.begin+d.start)/2,-.225,0);dist=Math.max(1.65,(span+.38)/(base*a));}
   else{const x=d.start+(d.tip-d.start)*clamp(f);target=new THREE.Vector3(x,-.018,0);dist=Math.max(.76,(1.25-.60*f)/(base*a));}
   target.applyEuler(root.rotation);dist*=scale*zoom;
   const offset=new THREE.Vector3(Math.sin(az)*Math.cos(elevation),Math.sin(elevation),Math.cos(az)*Math.cos(elevation)).multiplyScalar(dist);
