@@ -31,7 +31,7 @@
         <div class="selected-item" id="selectedReel"></div><button class="spec-jump" id="specJump">Compare rod & reel specs ↓</button>
       </div>
       <section id="gearLab" class="gear-lab" aria-label="Outfit specifications"></section>
-      <details class="info-details"><summary>About this preview</summary><p>This version uses sculpted three-dimensional reel meshes based on model/finish-specific reference photographs, with independently shaped spool and drag sides, machined rims, open ports, crank handles and drag hardware. No product photographs are applied to the 3D surfaces. Rods use reference-matched construction and finish profiles. Photos may show a different size or generation. Dimensions and some unseen geometry are estimated; these are not manufacturer CAD or guaranteed exact replicas. Reference photographs are credited under each selection. Private product-development preview only. This is a prototype, not a live store inventory or an order system. Confirm current availability, reel capacity, fit and manufacturer pricing rules with store staff before purchase. Inventory snapshot: December 21–23, 2026.</p></details>
+      <details class="info-details"><summary>About this preview</summary><p>This version uses sculpted three-dimensional reel meshes based on model/finish-specific reference photographs, with independently shaped spool and drag sides, machined rims, open ports, crank handles and drag hardware. No product photographs are applied to the 3D surfaces. Rods use reference-matched construction and finish profiles. Photos may show a different size or generation. Dimensions and some unseen geometry are estimated; these are not manufacturer CAD or guaranteed exact replicas. Reference photographs are credited under each selection. Private product-development preview only. This is a prototype, not a live store inventory or an order system.  Inventory snapshot: December 21–23, 2026.</p></details>
     </section>
     <aside class="config-panel">
       <div class="config-head"><h2>Outfit builder</h2><span id="stockPill" class="pill good">Snapshot stock</span></div>
@@ -47,7 +47,7 @@
         <div class="quote-note" id="quoteNote">Rod + reel. Fly line and accessories not included.</div>
         <div class="price-source" id="priceSource"></div>
         <section id="managerPanel" class="manager-panel hidden" aria-label="Manager financial details"></section>
-        <button id="copy" class="cta"><svg viewBox="0 0 24 24" fill="none"><rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.7"/></svg> <span>Copy this outfit</span></button>
+        <button id="copy" class="cta"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3v3h-6v-6ZM12 3v6M3 12h6M15 12h6M12 15v6" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>Get scannable outfit card</span></button>
         <p id="copyStatus" class="copy-status" role="status"></p>
       </div>
       <div class="config-step"><div class="step-label">Choose rod weight</div><div class="weights" id="weightOptions" aria-label="Rod weight"></div></div>
@@ -61,6 +61,15 @@
   </div>
   <footer><span>Proof of concept · Internal review only</span><span>Listed prices from Dec 3 and Dec 23, 2026 · Not a live POS connection.</span></footer>
 </main>
+<dialog id="outfitDialog" aria-labelledby="cardWeight">
+ <div class="ref-dialog-top"><div><span class="ref-kicker">TAMPA FISHING OUTFITTERS</span><h2 id="cardWeight">Fly outfit</h2></div><button id="outfitClose" class="ref-close" aria-label="Close outfit card">×</button></div>
+ <div class="card-parts"><div><span class="card-part-label">ROD</span><strong id="cardRodName"></strong><small id="cardRodId"></small></div><div><span class="card-part-label">REEL</span><strong id="cardReelName"></strong><small id="cardReelId"></small></div></div>
+ <div class="outfit-card-price"><span id="cardPriceLabel">Combo price</span><strong id="cardPrice"></strong><small id="cardSavings"></small><small id="cardPriceChange"></small></div>
+ <div class="qr-wrap"><canvas id="outfitQr" role="img" aria-label="QR code that opens this exact rod and reel outfit"></canvas><p>Scan to open this exact outfit in the builder.</p></div>
+ <div class="card-actions"><button class="cta" id="cardSave">Save outfit card</button><button class="secondary-card-btn" id="cardCopyLink">Copy outfit link</button></div>
+ <input type="text" readonly id="cardLink" aria-label="Scannable outfit link"><p id="cardLinkStatus" role="status"></p>
+ <p class="card-disclaimer">Snapshot offer · Rod and reel only. Not an order.</p>
+</dialog>
 <dialog id="managerDialog"><form id="managerForm"><div class="ref-dialog-top"><div><span class="ref-kicker">STAFF ONLY</span><h2>Unlock manager view</h2></div><button type="button" id="managerClose" class="ref-close" aria-label="Cancel">×</button></div><p>Enter the manager code to view cost, gross profit, margin and inventory age. Customer pricing stays unchanged.</p><label for="managerCode">Manager code</label><input id="managerCode" type="password" autocomplete="off" required><p id="managerError" role="status"></p><button class="cta" id="managerUnlock" type="submit">Unlock</button></form></dialog>
 <dialog id="referenceDialog"><div class="ref-dialog-top"><div><span class="ref-kicker">PRODUCT REFERENCE</span><h2 id="refTitle">Selected product</h2></div><button id="refClose" class="ref-close" aria-label="Close reference">×</button></div><img id="refImage" alt="Product reference"><p id="refNote"></p><a id="refSource" href="#" target="_blank" rel="noopener noreferrer">Source</a></dialog>
 <script>/*__DATA__*/</script>
