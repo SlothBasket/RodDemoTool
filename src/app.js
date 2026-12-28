@@ -4,7 +4,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { reelProfile as baseReel, rodProfile as baseRod } from './profiles.js';
 import { referenceKey, rodTuning, reelTuning, handles, gripContours } from './reference-keys.js';
 import { rodHardware, hardwareLayout, buttContours } from './rod-hardware.js';
-import { rodFacts, lengthInches, pieceCount, weightGuide } from './gear-specs.js';
+import { rodFacts, reelFacts, lengthInches, weightGuide } from './gear-specs.js';
+import { makeOutfitLink, readOutfitLink, drawQr } from './outfit-link.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const config=window.TFO_CONFIG, mode=window.TFO_MODE, referenceData=window.TFO_REFS||{};
@@ -25,6 +26,8 @@ const wt=i=>i.weights.length===1?i.weights[0]+'wt':i.weights[0]+'–'+i.weights.
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let state={weight:8,rod:presets.find(p=>p.id===17).rod,reel:presets.find(p=>p.id===17).reel,part:'rod',preset:17,search:'',quote:null};
 let quoteSeq=0,preview=null,managerData=null,manager=false;
+const sharedOutfit=readOutfitLink(location.href,items);
+if(sharedOutfit&&!sharedOutfit.error){Object.assign(state,{weight:sharedOutfit.weight,rod:sharedOutfit.rod,reel:sharedOutfit.reel,preset:presets.find(p=>p.rod===sharedOutfit.rod&&p.reel===sharedOutfit.reel)?.id||null});}
 const rodIcon='<svg viewBox="0 0 40 40" fill="none"><path d="M8 31 32 6M11 28l-4 5M16 23l-3-1M22 17l-3-1M28 11l-2-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m9 30 6-7" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>';
 const reelIcon='<svg viewBox="0 0 40 40" fill="none"><circle cx="20" cy="22" r="12" stroke="currentColor" stroke-width="2.2"/><circle cx="20" cy="22" r="4" stroke="currentColor" stroke-width="2"/><path d="M20 10V4M13 4h14m-7 14v-6m4 10h7m-11 4v7m-4-11H9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 function eligible(kind){return (kind==='rod'?rods:reels).filter(i=>i.weights.includes(state.weight));}
@@ -98,12 +101,12 @@ async function updateQuote(){
  let q;
  try{q=mode==='server'?await fetch('/api/quote?rod='+encodeURIComponent(rod)+'&reel='+encodeURIComponent(reel)).then(r=>r.json()):config.quotes[rod+'|'+reel]}catch(err){q={error:'Unable to calculate a quote. Try again.'};}
  if(request!==quoteSeq)return;
- if(!q||q.error){$('price').textContent='Ask in store';$('mobilePrice').textContent='Ask in store';$('quoteNote').textContent=q?.error||'No compatible quote available.';$('stockPill').textContent='Check fit';return}
+ if(!q||q.error){$('price').textContent='Unavailable';$('mobilePrice').textContent='Unavailable';$('quoteNote').textContent=q?.error||'No compatible quote available.';$('stockPill').textContent='Check fit';return}
  state.quote=q;
  $('stockPill').textContent=q.sets+' set'+(q.sets===1?'':'s')+' available';$('stockPill').className='pill good';
  const regular=q.regular,display=q.offerValid?q.price:regular,percent=q.offerValid&&regular>0?pct(q):0;
  $('regular').textContent=regular!=null?money(regular):'Not verified';$('mobileRegular').textContent=regular!=null?money(regular):'—';
- $('price').textContent=display!=null?money(display):'Ask in store';$('mobilePrice').textContent=display!=null?money(display):'Ask in store';
+ $('price').textContent=display!=null?money(display):'Unavailable';$('mobilePrice').textContent=display!=null?money(display):'Unavailable';
  $('price').classList.remove('pulse');void $('price').offsetWidth;$('price').classList.add('pulse');
  if(q.offerValid&&regular!=null){
   $('savingDetail').textContent='You save '+money(q.savings)+' off the individual listed prices.';
@@ -112,27 +115,69 @@ async function updateQuote(){
   $('priceLabel').textContent='LISTED TOTAL';$('mobileLabel').textContent='Listed total';$('mobileSavings').textContent='No discount';
   $('savingDetail').textContent='No additional bundle discount';$('savingDetail').style.color='';
  }
- $('quoteNote').textContent=!q.offerValid?'Individual listed prices are already below the proposed bundle price. Ask in store about any further offer.':'Rod and reel only. Line and accessories are not included.';
+ $('quoteNote').textContent=!q.offerValid?'Individual listed prices are already below the proposed bundle price. Unavailable about any further offer.':'Rod and reel only. Line and accessories are not included.';
  $('copy').disabled=display==null;renderManager();
 }
 $('presetSelect').onchange=()=>{const p=presets.find(p=>p.id===Number($('presetSelect').value));if(p)usePreset(p);else state.preset=null};
 $('rodTab').onclick=()=>selectPart('rod');$('reelTab').onclick=()=>selectPart('reel');
 $('search').oninput=e=>{state.search=e.target.value;renderChoices();$('choices').scrollTop=0};
 $('reset').onclick=()=>{selectPart('rod');usePreset(presets.find(p=>p.id===17));preview?.setView('detail');};
-$('copy').onclick=async()=>{
- const r=items.get(state.rod),e=items.get(state.reel),q=state.quote;if(!q||q.regular==null)return;
- const text='Tampa Fishing Outfitters | Fly outfit preview\n'+state.weight+'wt\nRod: '+r.name+' | System ID '+r.id+' | Listed '+listed(r)+'\nReel: '+e.name+' | System ID '+e.id+' | Listed '+listed(e)+'\nListed total: '+money(q.regular)+'\n'+(q.offerValid?'Suggested combo price: '+money(q.price)+'\nSavings: '+money(q.savings)+' ('+pct(q)+'% off)':'No additional combo discount')+'\nListed prices are from Dec 3 / Dec 23, 2026 snapshots; confirm availability, fit and final prices in store.';
- try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);else throw Error('Clipboard unavailable');$('copyStatus').textContent='Build copied. Share it with the shop.'}
- catch{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.href=url;a.download='Tampa_Fly_Combo.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('copyStatus').textContent='Build details downloaded.';}
+let currentCard=null;
+function showOutfitCard(scanned=null){
+ const r=items.get(state.rod),e=items.get(state.reel),q=state.quote,price=q?.offerValid?q.price:q?.regular;
+ if(!q||price==null)return;
+ const label=q.offerValid?'Combo price':'Listed total';
+ const link=makeOutfitLink(location.href,r.id,e.id,price);
+ currentCard={r,e,q,price,label,link,weight:state.weight};
+ $('cardWeight').textContent=state.weight+'wt outfit';
+ $('cardRodName').textContent=r.name;$('cardRodId').textContent='System ID '+r.id;
+ $('cardReelName').textContent=e.name;$('cardReelId').textContent='System ID '+e.id;
+ $('cardPriceLabel').textContent=label;$('cardPrice').textContent=money(price);
+ $('cardSavings').textContent=q.offerValid&&q.savings>0?'Listed '+money(q.regular)+' · Save '+money(q.savings):'Individual listed prices';
+ $('cardPriceChange').textContent=scanned!=null&&Math.abs(scanned-price)>.005?'Saved price '+money(scanned)+' · Updated tool price '+money(price):'';
+ $('cardLinkStatus').textContent='';$('cardLink').value=link;
+ drawQr($('outfitQr'),link);$('outfitDialog').showModal();
+}
+$('copy').onclick=()=>showOutfitCard();
+$('outfitClose').onclick=()=>$('outfitDialog').close();
+$('outfitDialog').addEventListener('click',e=>{if(e.target===$('outfitDialog'))$('outfitDialog').close()});
+$('cardCopyLink').onclick=async()=>{
+ if(!currentCard)return;
+ try{await navigator.clipboard.writeText(currentCard.link);$('cardLinkStatus').textContent='Outfit link copied.'}
+ catch{$('cardLink').focus();$('cardLink').select();$('cardLinkStatus').textContent='Select and copy the link.'}
 };
+function saveOutfitImage(){
+ if(!currentCard)return;
+ const {r,e,q,price,label,weight}=currentCard,c=document.createElement('canvas');
+ c.width=760;c.height=1060;const x=c.getContext('2d');x.fillStyle='#f7f4e9';x.fillRect(0,0,c.width,c.height);
+ x.fillStyle='#213e33';x.fillRect(0,0,c.width,117);x.fillStyle='white';x.font='bold 23px Arial';x.fillText('TAMPA FISHING OUTFITTERS',36,45);x.font='bold 36px Georgia';x.fillText(weight+'wt fly outfit',36,88);
+ function writeWrapped(str,px,y,width,font,line=29){x.font=font;const words=str.split(' ');let s='';for(const word of words){const next=s?s+' '+word:word;if(x.measureText(next).width>width&&s){x.fillText(s,px,y);y+=line;s=word}else s=next}if(s){x.fillText(s,px,y);y+=line}return y;}
+ let y=156;
+ for(const [title,item] of [['ROD',r],['REEL',e]]){
+  x.fillStyle='#657a65';x.font='bold 19px Arial';x.fillText(title,36,y);y+=34;
+  x.fillStyle='#243c31';y=writeWrapped(item.name,36,y,688,'bold 27px Arial',32);
+  x.fillStyle='#515d52';x.font='22px Arial';x.fillText('System ID '+item.id,36,y);y+=46;
+ }
+ x.strokeStyle='#b6b9a5';x.beginPath();x.moveTo(36,y-19);x.lineTo(724,y-19);x.stroke();
+ x.fillStyle='#213e33';x.font='bold 20px Arial';x.fillText(label.toUpperCase(),36,y+5);x.font='bold 58px Georgia';x.fillText(money(price),36,y+65);
+ x.fillStyle='#596e56';x.font='22px Arial';x.fillText(q.offerValid&&q.savings>0?'Listed '+money(q.regular)+' · Save '+money(q.savings):'Individual listed prices',36,y+97);
+ const qr=$('outfitQr'),size=348,qx=(760-size)/2,qy=Math.max(550,y+128);x.imageSmoothingEnabled=false;x.drawImage(qr,qx,qy,size,size);
+ x.textAlign='center';x.fillStyle='#243c31';x.font='bold 21px Arial';x.fillText('Scan to open this outfit in the builder',380,qy+size+31);x.font='18px Arial';x.fillText('Snapshot offer · Rod and reel only',380,qy+size+60);
+ // Use a slightly taller sheet for unusually long names, preserving a full QR quiet zone.
+ const out=document.createElement('canvas');out.width=760;out.height=Math.min(c.height,qy+size+85);out.getContext('2d').drawImage(c,0,0);
+ out.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='Tampa-Fly-Outfit-'+r.id+'-'+e.id+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('cardLinkStatus').textContent='Outfit card saved.'},'image/png');
+}
+$('cardSave').onclick=saveOutfitImage;
 
 function renderGearLab(){
- const r=items.get(state.rod),e=items.get(state.reel),f=rodFacts(r),[heading,guide]=weightGuide(state.weight),p=rodProfile(r),reel=reelProfile(e);
+ const r=items.get(state.rod),e=items.get(state.reel),f=rodFacts(r),rf=reelFacts(e),[heading,guide]=weightGuide(state.weight),hp=rodHardware(r);
  const spec=(label,value)=>'<div><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';
+ const evidence=f=>f.source?'<a href="'+esc(f.source)+'" target="_blank" rel="noopener noreferrer">'+esc(f.label||'Product information')+'</a>':'';
  const ticks=Array.from({length:10},(_,i)=>i+3).map(w=>'<span class="'+(w===state.weight?'mark':'')+'">'+w+'</span>').join('');
  const lengthPct=(f.inches||108)/120*100,segments=Array.from({length:f.pieces||1},()=>'<i></i>').join('');
- $('gearLab').innerHTML='<div class="lab-head"><div><div class="eyebrow">OUTFIT FIELD GUIDE</div><h2>'+esc(heading)+'</h2></div><span class="fit-badge">✓ '+state.weight+'wt match</span></div><p class="use-note">'+esc(guide)+'</p><div class="scale-block"><div><b>Line class</b><strong>'+state.weight+'wt</strong></div><div class="weight-scale" aria-label="Line weight '+state.weight+' out of 3 through 12">'+ticks+'</div><div class="scale-ends"><span>Light presentation</span><span>Heavy flies & larger fish</span></div></div><div class="scale-block"><div><b>Rod length</b><strong>'+esc(f.length)+'</strong></div><div class="length-track"><div class="rod-length-bar" style="width:'+lengthPct+'%">'+segments+'</div><span class="nine-foot"></span></div><div class="scale-ends"><span>0′</span><span>9′ reference</span><span>10′</span></div></div><div class="spec-grid">'+spec('Rod sections',f.pieces?f.pieces+'-piece':'Not listed')+spec('Rod action',f.action)+spec('Blank',f.material)+spec('Actual rod mass',f.mass?f.mass.toFixed(1)+' oz':'Not verified')+spec('Grip profile',p.half?'Half-wells style':'Full-wells style (model)')+spec('Reel line range',wt(e))+'</div><div class="feature-note"><b>Why this rod?</b><p>'+esc(f.note)+'</p>'+(f.source?'<a href="'+esc(f.source)+'" target="_blank" rel="noopener noreferrer">Manufacturer family specifications ↗</a>':'')+'</div><div class="feature-note reel-feature"><b>Reel design</b><p>'+esc(reel.label)+'</p><p>Matched to the rod’s '+state.weight+'wt line class; verify backing capacity and balance in store.</p></div><div class="lab-foot">Line weight (wt) is the fly-line class, not the rod’s physical weight. Length and sections come from the item description; model-family data may vary by generation. Reel fit is based on listed line range.</div>';
+ $('gearLab').innerHTML='<div class="lab-head"><div><div class="eyebrow">OUTFIT FIELD GUIDE</div><h2>'+esc(heading)+'</h2></div><span class="fit-badge">✓ '+state.weight+'wt match</span></div><p class="use-note">'+esc(guide)+'</p><div class="scale-block"><div><b>Line class</b><strong>'+state.weight+'wt</strong></div><div class="weight-scale" aria-label="Line weight '+state.weight+' out of 3 through 12">'+ticks+'</div><div class="scale-ends"><span>Light presentation</span><span>Heavy flies & larger fish</span></div></div><div class="scale-block"><div><b>Rod length</b><strong>'+esc(f.length)+'</strong></div><div class="length-track"><div class="rod-length-bar" style="width:'+lengthPct+'%">'+segments+'</div></div><div class="scale-ends"><span>0′</span><span>10′</span></div></div><div class="spec-grid">'+spec('Rod sections',f.pieces?f.pieces+'-piece':'Multi-piece')+spec('Rod action',f.action)+spec('Grip profile',hp.half?'Half-wells style':'Full-wells style')+spec('Reel line range',wt(e))+'</div><div class="feature-note"><b>Why this rod?</b><p>'+esc(f.note)+'</p>'+evidence(f)+'</div><div class="feature-note reel-feature"><b>Why this reel?</b><p>'+esc(rf.note)+'</p>'+evidence(rf)+'</div><div class="lab-foot">Line weight (wt) describes the fly-line class. Product highlights summarize the linked source.</div>';
 }
+
 function managerOption(i){
  if(!manager||!managerData)return '';
  const other=items.get(state[state.part==='rod'?'reel':'rod']),a=managerData[i.id],b=managerData[other.id],q=config.quotes[(state.part==='rod'?i.id:state.rod)+'|'+(state.part==='rod'?state.reel:i.id)];
@@ -285,7 +330,7 @@ function makeRod(item){
  const rad=.043+(w-3)*.0054;
  makeLowerHandle(h,item,hw,{cork,composite,rubber,gripMat,seat,ring,insert,trim,blank},rad);
  const radius=x=>Math.max(.003,rad*.37*Math.pow(Math.max(0,(tip-x)/(tip-start)),.69));
- const pc=pieceCount(item.name)||4;
+ const pc=rodFacts(item).pieces||4;
  // continuous smooth taper, with only the actual number of ferrules.
  const blankPts=Array.from({length:95},(_,i)=>{const x=start+(tip-start)*i/94;return[x,radius(x)]});turnedX(g,blankPts,blank);
  for(let k=1;k<pc;k++){const x=begin+(tip-begin)*k/pc;if(x>start+.2){cylX(g,x-.07,x+.07,radius(x)+.002,radius(x)+.0015,wrap);torus(g,x-.072,0,0,radius(x)+.002,.001,trim,'x');torus(g,x+.072,0,0,radius(x)+.0015,.001,trim,'x');mesh(new THREE.SphereGeometry(.003,8,6),trim,g,[x+.085,0,radius(x)+.001])}}
@@ -667,4 +712,4 @@ function createPreview(){
 }
 try{preview=createPreview();preview.swap('rod',items.get(state.rod),false);preview.swap('reel',items.get(state.reel),false);}
 catch(e){console.error('3D preview unavailable:',e);$('webglNotice').classList.remove('hidden');for(const id of ['viewFull','viewDetail','viewGuides','viewTip','viewReset','viewSpin','rodScrub','zoomIn','zoomOut'])$(id).disabled=true;}
-renderAll();updateQuote();
+renderAll();updateQuote().then(()=>{if(sharedOutfit?.error)$('copyStatus').textContent=sharedOutfit.error;else if(sharedOutfit)showOutfitCard(sharedOutfit.captured)});
