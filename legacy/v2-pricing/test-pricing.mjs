@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {catalog,presets,quote,demoQuotes} from './server/pricing.mjs';
+assert.equal(catalog.filter(i=>i.kind==='rod').length,68);
+assert.equal(catalog.filter(i=>i.kind==='reel').length,54);
+assert.equal(presets.length,40);
+const fen=quote('210000019673','210000054580');
+assert.deepEqual(fen,{price:219.99,regular:429.90,savings:209.91,sets:2,offerValid:true,reason:null});
+assert.equal(quote('210000096018','210000075173').price,199.99);
+assert.equal(quote('210000028970','210000012147').price,169.99);
+assert.ok(quote('210000019673','210000012170').error);
+assert.ok(quote('fake','210000012170').error);
+assert.ok(Object.values(demoQuotes()).every(q=>q.price>0&&!q.error));
+assert.ok(catalog.every(x=>!('cost' in x)&&!('price' in x)));
+console.log('Pricing, compatibility, privacy and known preset checks passed.');

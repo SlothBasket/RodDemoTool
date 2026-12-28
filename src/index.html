@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Build your fly combo | Tampa Fishing Outfitters</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="top-inner"><div class="brand"><span><b>TAMPA FISHING OUTFITTERS</b><small>THE FLY SHOP</small></span></div><div class="top-meta"><span class="location-label">Tampa, Florida</span> <button id="managerToggle" class="manager-toggle" aria-pressed="false">Manager <span id="managerSwitch" aria-hidden="true">●</span></button></div></div>
+</header>
+<main>
+  <div class="intro"><div><h1>Build your fly outfit.</h1><p>Find your match, see it assembled, and save on the pair.</p></div><button id="reset" class="plain-btn" title="Reset all selections">Reset selection <span aria-hidden="true">↻</span></button></div>
+  <div class="workspace">
+    <section class="visual-column">
+      <div class="viewer-area">
+      <div class="viewer" id="viewer">
+        <div id="canvasMount" aria-label="Interactive 3D preview of assembled fly rod and reel"></div>
+        <div class="viewer-heading"><div class="live-label">3D OUTFIT</div><div class="viewer-weight" id="stageWeight">8wt · 9′</div><div id="inspectionLabel">Handle & reel</div></div>
+        <div class="viewer-controls"><button id="viewSpin" class="view-btn" aria-pressed="false">▷ Auto tour</button><button id="viewReset" class="view-btn icon-btn" aria-label="Reset camera" title="Reset camera">↻</button></div>
+        <div class="stage-footer"><span>Drag to rotate · Pinch to zoom</span><span>Reference-modeled 3D</span></div>
+        <div id="webglNotice" class="webgl-notice hidden">3D rendering isn't available in this browser. You can still configure the combo and see a price.</div>
+      </div>
+      <div class="inspection-controls"><div class="inspection-tabs" aria-label="Inspection area"><button id="viewFull" class="inspect-btn">Full rod</button><button id="viewDetail" class="inspect-btn active">Grip & reel</button><button id="viewGuides" class="inspect-btn">Guides</button><button id="viewTip" class="inspect-btn">Tip</button></div><div class="scrub-row"><span>Grip</span><input id="rodScrub" type="range" min="0" max="100" value="0" aria-label="Move inspection along rod"><span>Tip</span><button id="zoomOut" class="zoom-btn" aria-label="Zoom out">−</button><button id="zoomIn" class="zoom-btn" aria-label="Zoom in">+</button></div></div>
+      <div class="mobile-quote" aria-live="polite"><div><small>Listed total</small><b id="mobileRegular">—</b></div><div class="mobile-combo"><small id="mobileLabel">Combo price</small><b id="mobilePrice">—</b></div><div><small>Savings</small><b id="mobileSavings">—</b></div></div>
+      </div>
+      <div class="selected-grid">
+        <div class="selected-item" id="selectedRod"></div>
+        <div class="selected-item" id="selectedReel"></div><button class="spec-jump" id="specJump">Compare rod & reel specs ↓</button>
+      </div>
+      <section id="gearLab" class="gear-lab" aria-label="Outfit specifications"></section>
+      <details class="info-details"><summary>About this preview</summary><p>This version uses sculpted three-dimensional reel meshes based on model/finish-specific reference photographs, with independently shaped spool and drag sides, machined rims, open ports, crank handles and drag hardware. No product photographs are applied to the 3D surfaces. Rods use reference-matched construction and finish profiles. Photos may show a different size or generation. Dimensions and some unseen geometry are estimated; these are not manufacturer CAD or guaranteed exact replicas. Reference photographs are credited under each selection. Private product-development preview only. This is a prototype, not a live store inventory or an order system. Confirm current availability, reel capacity, fit and manufacturer pricing rules with store staff before purchase. Inventory snapshot: December 21–23, 2026.</p></details>
+    </section>
+    <aside class="config-panel">
+      <div class="config-head"><h2>Outfit builder</h2><span id="stockPill" class="pill good">Snapshot stock</span></div>
+      <div class="quote-section">
+        <div class="retail-lines">
+          <div><span>Rod · listed price</span><strong id="rodRetail">—</strong></div>
+          <div><span>Reel · listed price</span><strong id="reelRetail">—</strong></div>
+          <div class="retail-total"><span>Listed total</span><strong id="regular">—</strong></div>
+        </div>
+        <div class="quote-top"><span id="priceLabel">YOUR COMBO PRICE</span><span id="savingsPill" class="pill good hidden"></span></div>
+        <div class="price-line"><div class="price" id="price" aria-live="polite">—</div></div>
+        <div id="savingDetail" class="saving-detail" aria-live="polite"></div>
+        <div class="quote-note" id="quoteNote">Rod + reel. Fly line and accessories not included.</div>
+        <div class="price-source" id="priceSource"></div>
+        <section id="managerPanel" class="manager-panel hidden" aria-label="Manager financial details"></section>
+        <button id="copy" class="cta"><svg viewBox="0 0 24 24" fill="none"><rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.7"/></svg> <span>Copy this outfit</span></button>
+        <p id="copyStatus" class="copy-status" role="status"></p>
+      </div>
+      <div class="config-step"><div class="step-label">Choose rod weight</div><div class="weights" id="weightOptions" aria-label="Rod weight"></div></div>
+      <div class="config-step"><div class="step-label">Start from a preset <small>Optional</small></div><select id="presetSelect" aria-label="Choose a preset"><option value="">Choose your own</option></select></div>
+      <div class="config-step choose-step"><div class="step-label">Select your gear</div>
+        <div class="component-tabs" role="tablist"><button class="tab active" id="rodTab" role="tab" aria-selected="true">Rods <span id="rodCount">0</span></button><button class="tab" id="reelTab" role="tab" aria-selected="false">Compatible reels <span id="reelCount">0</span></button></div>
+        <div class="search-wrap"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="search" type="search" placeholder="Search rods" aria-label="Search components"></div>
+        <div class="options-list" id="choices" aria-live="polite"></div>
+      </div>
+    </aside>
+  </div>
+  <footer><span>Proof of concept · Internal review only</span><span>Listed prices from Dec 3 and Dec 23, 2026 · Not a live POS connection.</span></footer>
+</main>
+<dialog id="managerDialog"><form id="managerForm"><div class="ref-dialog-top"><div><span class="ref-kicker">STAFF ONLY</span><h2>Unlock manager view</h2></div><button type="button" id="managerClose" class="ref-close" aria-label="Cancel">×</button></div><p>Enter the manager code to view cost, gross profit, margin and inventory age. Customer pricing stays unchanged.</p><label for="managerCode">Manager code</label><input id="managerCode" type="password" autocomplete="off" required><p id="managerError" role="status"></p><button class="cta" id="managerUnlock" type="submit">Unlock</button></form></dialog>
+<dialog id="referenceDialog"><div class="ref-dialog-top"><div><span class="ref-kicker">PRODUCT REFERENCE</span><h2 id="refTitle">Selected product</h2></div><button id="refClose" class="ref-close" aria-label="Close reference">×</button></div><img id="refImage" alt="Product reference"><p id="refNote"></p><a id="refSource" href="#" target="_blank" rel="noopener noreferrer">Source</a></dialog>
+<script>/*__DATA__*/</script>
+<!--__APP__-->
+</body></html>

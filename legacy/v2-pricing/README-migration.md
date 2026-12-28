@@ -1,0 +1,2 @@
+# Archived pricing reference
+These are the original V2 pricing-engine sources and accompanying documentation, retained for future dynamic pricing. They are not part of the active static build. The original private inventory JSON and raw reports are deliberately excluded from this public repository. The current catalog contains precomputed quote prices and an AES-GCM encrypted manager payload; never put wholesale-cost exports, plaintext inventory-cost data, manager passphrases, POS credentials, or access tokens into this repository.
